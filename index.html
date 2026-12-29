@@ -270,7 +270,7 @@ body.portrait-locked #fs-btn {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5211004,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5265268,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -286,6 +286,30 @@ const engine = new Engine(GODOT_CONFIG);
 
 	// 阻止畫布右鍵選單，讓桌面網頁右鍵可正常取消瞄準／關閉選單。
 	canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+	// 首次互動解鎖瀏覽器 AudioContext（確保 Web 單執行緒程式合成音效正常播放）
+	const unlockWebAudio = () => {
+		try {
+			const Ctx = window.AudioContext || window.webkitAudioContext;
+			if (!Ctx) {
+				return;
+			}
+			const ctx = new Ctx();
+			if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+				ctx.resume().catch(() => {});
+			}
+			setTimeout(() => {
+				try {
+					if (typeof ctx.close === 'function') {
+						ctx.close();
+					}
+				} catch (_) {}
+			}, 120);
+		} catch (_) {}
+	};
+	['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+		window.addEventListener(evt, unlockWebAudio, { once: true, passive: true });
+	});
 
 	// 強制橫屏：行動端裝置在直向時鎖定遊玩並顯示引導，支援 Fullscreen + Orientation Lock 的瀏覽器（Android 等）可一鍵自動轉橫屏全螢幕。
 	const canFullscreen = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
