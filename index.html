@@ -1,37 +1,508 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>《符陣狂潮》（Sigil Swarm）Web 試玩版</title>
-  <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #2e222f;
-      color: #fff7e4;
-      font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
-      text-align: center;
-      padding: 24px;
-    }
-    .card {
-      border: 2px solid #f9c22b;
-      border-radius: 12px;
-      padding: 32px 28px;
-      max-width: 420px;
-      background: rgba(62, 53, 70, 0.72);
-    }
-    h1 { margin: 0 0 12px; font-size: 24px; color: #f9c22b; }
-    p { margin: 0; line-height: 1.6; opacity: 0.9; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>《符陣狂潮》（Sigil Swarm）</h1>
-    <p>Web 試玩版建置中，敬請期待。</p>
-  </div>
-</body>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="theme-color" content="#2e222f">
+		<title>《符陣狂潮》— Sigil Swarm</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	width: 100%;
+	height: 100%;
+	overscroll-behavior: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+body {
+	color: #ffffff;
+	background-color: #141016;
+	overflow: hidden;
+	touch-action: none;
+	position: fixed;
+	inset: 0;
+}
+
+#canvas {
+	display: block;
+	touch-action: none;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #2e222f;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+	z-index: 20;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-title {
+	position: relative;
+	z-index: 2;
+	font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+	font-size: 1.05rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: #fbff86;
+	text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+	margin-top: auto;
+	margin-bottom: 0.75rem;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	position: relative;
+	z-index: 2;
+	width: min(60%, 320px);
+	height: 10px;
+	margin: 0 auto 12vh auto;
+	accent-color: #f9c22b;
+	border: 1px solid #c7dcd0;
+	border-radius: 3px;
+	background: #1d1520;
+}
+
+#status-notice {
+	position: relative;
+	z-index: 2;
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #ea4f36;
+	color: #ffffff;
+	font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+	line-height: 1.4;
+	margin: auto 1.5rem;
+	overflow: hidden;
+	padding: 1rem 1.25rem;
+	text-align: center;
+}
+
+/* S22：全螢幕按鈕（精簡置於右上角，寬螢幕手機落在黑邊內不遮擋遊戲畫面） */
+#fs-btn {
+	position: fixed;
+	top: max(6px, env(safe-area-inset-top));
+	right: max(6px, env(safe-area-inset-right));
+	z-index: 15;
+	display: none;
+	align-items: center;
+	justify-content: center;
+	padding: 4px 8px;
+	font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+	font-size: 13px;
+	color: #fbff86;
+	background: rgba(46, 34, 47, 0.72);
+	border: 1px solid rgba(199, 220, 208, 0.65);
+	border-radius: 4px;
+	cursor: pointer;
+	opacity: 0.78;
+}
+
+#fs-btn:active {
+	background: rgba(249, 194, 43, 0.35);
+}
+
+/* S22：行動端強制橫屏遮罩（直向時鎖定遊玩，橫放或點擊進入橫向全螢幕後自動解除） */
+#rotate-lock {
+	position: fixed;
+	inset: 0;
+	z-index: 18;
+	display: none;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 14px;
+	padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+	background: radial-gradient(circle at 50% 40%, #2e222f 0%, #141016 78%);
+	color: #ffffff;
+	font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+	text-align: center;
+	touch-action: manipulation;
+}
+
+body.portrait-locked #rotate-lock {
+	display: flex;
+}
+
+body.portrait-locked #fs-btn {
+	display: none !important;
+}
+
+#rotate-icon {
+	width: 68px;
+	height: 68px;
+	color: #fbff86;
+	animation: rotate-phone 2.2s ease-in-out infinite;
+	filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+
+@keyframes rotate-phone {
+	0%, 18% { transform: rotate(0deg); }
+	48%, 72% { transform: rotate(-90deg); }
+	100% { transform: rotate(0deg); }
+}
+
+#rotate-title {
+	font-size: 1.15rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: #fbff86;
+	text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+
+#rotate-desc {
+	font-size: 0.95rem;
+	line-height: 1.55;
+	color: #c7dcd0;
+	max-width: 280px;
+}
+
+#rotate-enter-btn {
+	display: none;
+	margin-top: 6px;
+	padding: 12px 24px;
+	font-family: inherit;
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: #141016;
+	background: linear-gradient(180deg, #fbff86 0%, #f9c22b 100%);
+	border: 2px solid #ffffff;
+	border-radius: 6px;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+	cursor: pointer;
+}
+
+#rotate-enter-btn:active {
+	transform: scale(0.97);
+	filter: brightness(0.94);
+}
+
+#rotate-sub {
+	font-size: 0.8rem;
+	line-height: 1.5;
+	color: #8fd3ff;
+	max-width: 290px;
+	opacity: 0.9;
+}
+		</style>
+		<link rel="manifest" href="manifest.webmanifest" />
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+		<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+	</head>
+	<body>
+		<canvas id="canvas">
+			您的瀏覽器不支援 HTML5 Canvas。
+		</canvas>
+
+		<noscript>
+			需要啟用 JavaScript 才能遊玩《符陣狂潮》。
+		</noscript>
+
+		<button id="fs-btn" type="button" aria-label="切換橫向全螢幕">⛶</button>
+
+		<div id="rotate-lock" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
+			<svg id="rotate-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+				<rect x="18" y="8" width="28" height="48" rx="5" stroke="currentColor" stroke-width="3.5" fill="rgba(46,34,47,0.85)" />
+				<rect x="23" y="15" width="18" height="32" rx="1.5" fill="rgba(143,211,255,0.22)" stroke="#c7dcd0" stroke-width="1.5" />
+				<circle cx="32" cy="51.5" r="2" fill="currentColor" />
+				<path d="M51 22 A18 18 0 0 0 38 11" stroke="#f9c22b" stroke-width="2.5" stroke-linecap="round" />
+				<path d="M40 8 L36.5 11.2 L40.5 14" stroke="#f9c22b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+			</svg>
+			<div id="rotate-title">《符陣狂潮》</div>
+			<div id="rotate-desc">請將手機轉為橫向以進入遊戲</div>
+			<button id="rotate-enter-btn" type="button">點擊進入橫向全螢幕</button>
+			<div id="rotate-sub">若畫面沒有自動旋轉，請先關閉系統「螢幕方向鎖定」</div>
+		</div>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+			<div id="status-title">《符陣狂潮》載入中…</div>
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5187692,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const canvas = document.getElementById('canvas');
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+	const fsBtn = document.getElementById('fs-btn');
+	const rotateLock = document.getElementById('rotate-lock');
+	const rotateEnterBtn = document.getElementById('rotate-enter-btn');
+	const rotateSub = document.getElementById('rotate-sub');
+
+	// 阻止畫布右鍵選單，讓桌面網頁右鍵可正常取消瞄準／關閉選單。
+	canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+	// 強制橫屏：行動端裝置在直向時鎖定遊玩並顯示引導，支援 Fullscreen + Orientation Lock 的瀏覽器（Android 等）可一鍵自動轉橫屏全螢幕。
+	const canFullscreen = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+	const canLockOrientation = !!(screen.orientation && typeof screen.orientation.lock === 'function');
+	const isMobileTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+		|| /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+	function isPortraitViewport() {
+		const w = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+		const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+		return h > w;
+	}
+
+	async function tryLockLandscapeOnly() {
+		if (!canLockOrientation) {
+			return false;
+		}
+		try {
+			await screen.orientation.lock('landscape');
+			return true;
+		} catch (_) {
+			return false;
+		}
+	}
+
+	async function enterLandscapeFullscreen() {
+		const el = document.documentElement;
+		try {
+			if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+				if (el.requestFullscreen) {
+					await el.requestFullscreen({ navigationUI: 'hide' });
+				} else if (el.webkitRequestFullscreen) {
+					await el.webkitRequestFullscreen();
+				}
+			}
+		} catch (_) {}
+		const locked = await tryLockLandscapeOnly();
+		syncOrientationLock();
+		setTimeout(() => {
+			syncOrientationLock();
+			if (!locked && isMobileTouch && isPortraitViewport() && rotateSub) {
+				rotateSub.textContent = '目前瀏覽器不支援自動旋轉，請手動將手機橫放（並關閉系統直向鎖定）';
+			}
+		}, 250);
+	}
+
+	function syncFsButton() {
+		if (!fsBtn || !canFullscreen || !isMobileTouch) {
+			return;
+		}
+		const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+		fsBtn.style.display = (inFs || document.body.classList.contains('portrait-locked')) ? 'none' : 'inline-flex';
+	}
+
+	let wasPortraitLocked = false;
+	function syncOrientationLock() {
+		const shouldLock = isMobileTouch && isPortraitViewport();
+		const prevLocked = wasPortraitLocked;
+		wasPortraitLocked = shouldLock;
+		document.body.classList.toggle('portrait-locked', shouldLock);
+		if (shouldLock && !prevLocked) {
+			// 中途切回直向時通知引擎失去焦點，清除任何按住中的移動或手勢避免解除後卡住。
+			window.dispatchEvent(new Event('blur'));
+		} else if (!shouldLock && prevLocked) {
+			window.dispatchEvent(new Event('resize'));
+			if (canvas && canvas.focus) {
+				canvas.focus();
+			}
+		}
+		syncFsButton();
+	}
+
+	if (rotateLock) {
+		// 遮罩顯示時攔截所有觸控事件，避免直向誤觸底層遊戲。
+		['touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown'].forEach((evt) => {
+			rotateLock.addEventListener(evt, (e) => e.stopPropagation());
+		});
+	}
+
+	if (isMobileTouch) {
+		if (rotateEnterBtn && canFullscreen && canLockOrientation) {
+			rotateEnterBtn.style.display = 'inline-block';
+			rotateEnterBtn.addEventListener('click', (e) => {
+				e.stopPropagation();
+				enterLandscapeFullscreen();
+			});
+			// 點擊直向遮罩任意處也能直接觸發橫向全螢幕，降低進入門檻。
+			if (rotateLock) {
+				rotateLock.addEventListener('click', () => {
+					enterLandscapeFullscreen();
+				});
+			}
+		}
+		// 若以橫向開啟，首次點擊遊戲畫面時自動進入全螢幕並鎖定橫向（僅嘗試一次，不干擾後續退出全螢幕）。
+		if (canFullscreen && canLockOrientation) {
+			canvas.addEventListener('touchend', () => {
+				if (!isPortraitViewport()) {
+					enterLandscapeFullscreen();
+				}
+			}, { once: true, passive: true });
+		}
+		syncOrientationLock();
+		window.addEventListener('resize', syncOrientationLock);
+		window.addEventListener('orientationchange', () => {
+			syncOrientationLock();
+			setTimeout(syncOrientationLock, 120);
+		});
+		if (window.visualViewport) {
+			window.visualViewport.addEventListener('resize', syncOrientationLock);
+		}
+		if (screen.orientation && screen.orientation.addEventListener) {
+			screen.orientation.addEventListener('change', syncOrientationLock);
+		}
+	}
+
+	if (fsBtn && canFullscreen && isMobileTouch) {
+		syncFsButton();
+		fsBtn.addEventListener('click', () => {
+			enterLandscapeFullscreen();
+		});
+		document.addEventListener('fullscreenchange', syncOrientationLock);
+		document.addEventListener('webkitfullscreenchange', syncOrientationLock);
+	}
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			if (isMobileTouch) {
+				tryLockLandscapeOnly().then(syncOrientationLock);
+			}
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('發生未知錯誤，請重新整理頁面。');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			const missingMsg = '錯誤\n您的瀏覽器缺少執行本遊戲所需的 Web 功能：\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
 </html>

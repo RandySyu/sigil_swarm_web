@@ -1,0 +1,22 @@
+{
+  "name": "《符陣狂潮》— Sigil Swarm",
+  "short_name": "符陣狂潮",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#141016",
+  "theme_color": "#2e222f",
+  "icons": [
+    {
+      "src": "index.icon.png",
+      "sizes": "144x144",
+      "type": "image/png"
+    },
+    {
+      "src": "index.apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
